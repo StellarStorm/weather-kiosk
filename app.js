@@ -43,6 +43,35 @@
   }
   loadSavedLocation();
 
+  // ---- On-device display settings --------------------------------------
+  // Choices made in the "Display settings" dialog are stored on the device
+  // and applied on top of config.js, so the look can be changed without
+  // editing and republishing the site. config.js stays the default.
+  const SETTINGS_KEY = "kiosk.settings";
+  const SETTINGS_OPTIONS = {
+    theme: ["modern", "panel", "lcd"],
+    units: ["imperial", "metric"],
+    clockFormat: ["12h", "24h"],
+    showForecast: [true, false],
+    useNwsObservations: [true, false],
+  };
+  const CONFIG_DEFAULTS = {};
+  Object.keys(SETTINGS_OPTIONS).forEach((k) => { CONFIG_DEFAULTS[k] = CFG[k]; });
+
+  function readSavedSettings() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+      return saved && typeof saved === "object" ? saved : {};
+    } catch (_) { return {}; }
+  }
+  function loadSavedSettings() {
+    const saved = readSavedSettings();
+    Object.keys(SETTINGS_OPTIONS).forEach((k) => {
+      if (SETTINGS_OPTIONS[k].includes(saved[k])) CFG[k] = saved[k];
+    });
+  }
+  loadSavedSettings();
+
   // ---- WMO weather code mapping ---------------------------------------
   // Labels come from i18n.js (tWmo). The icon table maps WMO codes to
   // self-hosted SVG files in ./icons/, so the visual is identical on every
@@ -1011,7 +1040,13 @@
     $("loc-city").value = "";
     $("loc-results").innerHTML = "";
     setHint(window.I18N ? window.I18N.t("hintPick") : "Pick a country, then search for a city.", false);
-    setTimeout(() => $("loc-city").focus(), 50);
+    // Only jump into the city field with a mouse/keyboard. On a touch
+    // screen focusing it pops up the keyboard, which on a phone held
+    // sideways covers half the screen and scrolls the dialog away from
+    // where the user is about to tap.
+    if (window.matchMedia && window.matchMedia("(pointer: fine)").matches) {
+      setTimeout(() => $("loc-city").focus(), 50);
+    }
   }
 
   function closeLocationDialog() {
@@ -1190,6 +1225,61 @@
 
     const gpsBtn = $("loc-gps");
     if (gpsBtn) gpsBtn.addEventListener("click", useMyLocation);
+
+    const settingsBtn = $("loc-settings");
+    if (settingsBtn) settingsBtn.addEventListener("click", () => {
+      closeLocationDialog();
+      openSettingsDialog();
+    });
+  }
+
+  // ---- Display settings dialog ---------------------------------------
+  // Each control's data-setting names a SETTINGS_OPTIONS key; values are
+  // strings in the DOM ("true"/"false" for booleans).
+  let settingsChanged = false;
+
+  function settingInputs() {
+    return Array.from(document.querySelectorAll("#settings-dialog [data-setting]"));
+  }
+
+  function openSettingsDialog() {
+    settingsChanged = false;
+    settingInputs().forEach((el) => { el.value = String(CFG[el.dataset.setting]); });
+    $("settings-dialog").hidden = false;
+  }
+
+  function closeSettingsDialog() {
+    $("settings-dialog").hidden = true;
+    // Reload so every part of the page picks up the new settings.
+    if (settingsChanged) location.reload();
+  }
+
+  function wireSettingsDialog() {
+    const dlg = $("settings-dialog");
+    if (!dlg) return;
+    $("settings-close").addEventListener("click", closeSettingsDialog);
+    dlg.addEventListener("click", (e) => {
+      if (e.target === dlg) closeSettingsDialog();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !dlg.hidden) closeSettingsDialog();
+    });
+    settingInputs().forEach((el) => {
+      el.addEventListener("change", () => {
+        const key = el.dataset.setting;
+        const value = SETTINGS_OPTIONS[key].find((v) => String(v) === el.value);
+        if (value === undefined) return;
+        const saved = readSavedSettings();
+        saved[key] = value;
+        try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(saved)); } catch (_) {}
+        settingsChanged = true;
+      });
+    });
+    $("settings-reset").addEventListener("click", () => {
+      try { localStorage.removeItem(SETTINGS_KEY); } catch (_) {}
+      settingInputs().forEach((el) => { el.value = String(CONFIG_DEFAULTS[el.dataset.setting]); });
+      settingsChanged = true;
+    });
   }
 
   // Resolve the device's GPS coordinates and apply them as the active
@@ -1703,11 +1793,28 @@
       const s = Math.min(w / DESIGN_W, h / designH);
       stage.style.setProperty("--stage-scale", String(s));
     };
+    // iOS reports in-between sizes while a rotation animates and doesn't
+    // always send a final event, which left the display scaled for the old
+    // orientation (and taps landing on the wrong spot). Measure again once
+    // the rotation has settled.
+    let settleTimers = [];
+    const applySoon = () => {
+      apply();
+      settleTimers.forEach(clearTimeout);
+      settleTimers = [150, 400, 800].map((ms) => setTimeout(apply, ms));
+    };
     apply();
-    window.addEventListener("resize", apply);
-    window.addEventListener("orientationchange", apply);
+    // Safety net for a kiosk that runs for days: if the screen size ever
+    // changes without an event we caught, fix the scaling within a second.
+    let lastSize = "";
+    setInterval(() => {
+      const size = stage.clientWidth + "x" + stage.clientHeight;
+      if (size !== lastSize) { lastSize = size; apply(); }
+    }, 1000);
+    window.addEventListener("resize", applySoon);
+    window.addEventListener("orientationchange", applySoon);
     // iOS Safari's toolbar collapsing/expanding changes the visible height.
-    if (window.visualViewport) window.visualViewport.addEventListener("resize", apply);
+    if (window.visualViewport) window.visualViewport.addEventListener("resize", applySoon);
   }
 
   // ---- Fullscreen toggle ----------------------------------------------
@@ -1825,6 +1932,7 @@
     if (CFG.locationName) $("location").textContent = CFG.locationName;
     resolveLocationName();
     wireLocationDialog();
+    wireSettingsDialog();
     if (showForecast) {
       wireForecastToggle();
     } else {

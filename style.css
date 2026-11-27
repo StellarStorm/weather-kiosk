@@ -141,6 +141,7 @@ html, body {
 }
 .modal-header h2 { font-size: 16px; font-weight: 600; letter-spacing: 0.3px; }
 .modal-header .loc-gps-btn { margin-left: auto; }
+.modal-header .loc-gps-btn + .loc-gps-btn { margin-left: 0; }
 .modal-close {
   width: 36px; height: 36px;
   font-size: 22px; line-height: 1;
@@ -160,6 +161,12 @@ html, body {
 }
 
 .field { display: grid; grid-template-columns: 80px 1fr; align-items: center; gap: 10px; font-size: 13px; }
+/* Display settings dialog: wider labels, compact so it fits a phone held sideways */
+.modal-settings { width: 520px; }
+.modal-settings .modal-header { padding: 8px 16px; }
+.modal-settings .modal-body { gap: 6px; padding: 10px 16px 10px; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.modal-settings .field { grid-template-columns: 120px 1fr; }
+.modal-settings .field select { height: 34px; }
 .field span { opacity: 0.75; }
 .field select, .field input {
   height: 38px;
@@ -169,6 +176,8 @@ html, body {
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 8px;
   font: inherit;
+  /* 16px stops iOS zooming the page in when a field is tapped */
+  font-size: 16px;
   outline: none;
 }
 .field select:focus, .field input:focus { border-color: rgba(135, 206, 250, 0.7); }

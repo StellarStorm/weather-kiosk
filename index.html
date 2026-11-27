@@ -164,6 +164,10 @@
           <span class="loc-gps-icon" aria-hidden="true">📍</span>
           <span data-i18n="useMyLocation">Use my location</span>
         </button>
+        <button type="button" class="loc-gps-btn" id="loc-settings">
+          <span class="loc-gps-icon" aria-hidden="true">⚙︎</span>
+          <span data-i18n="displaySettingsButton">Display</span>
+        </button>
         <button class="modal-close" id="loc-close" type="button" data-i18n-attr="aria-label" data-i18n-attr-key="closeAria" aria-label="Close">×</button>
       </div>
       <div class="modal-body">
@@ -201,6 +205,56 @@
         </label>
         <ul class="loc-results" id="loc-results"></ul>
         <div class="loc-hint" id="loc-hint" data-i18n="hintPick">Pick a country, then search for a city.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Display settings dialog: saved on this device, applied over config.js -->
+  <div class="modal-backdrop" id="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+    <div class="modal modal-settings">
+      <div class="modal-header">
+        <h2 id="settings-title" data-i18n="displaySettingsTitle">Display settings</h2>
+        <button type="button" class="loc-gps-btn" id="settings-reset" data-i18n="settingsReset">Reset to defaults</button>
+        <button class="modal-close" id="settings-close" type="button" data-i18n-attr="aria-label" data-i18n-attr-key="closeAria" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <label class="field">
+          <span data-i18n="settingStyle">Style</span>
+          <select data-setting="theme">
+            <option value="modern" data-i18n="styleModern">Modern</option>
+            <option value="panel" data-i18n="stylePanel">Panel</option>
+            <option value="lcd" data-i18n="styleLcd">LCD</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="settingUnits">Units</span>
+          <select data-setting="units">
+            <option value="imperial" data-i18n="unitsImperial">°F, mph, inches</option>
+            <option value="metric" data-i18n="unitsMetric">°C, km/h, mm</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="settingClock">Clock</span>
+          <select data-setting="clockFormat">
+            <option value="12h" data-i18n="clock12">12-hour</option>
+            <option value="24h" data-i18n="clock24">24-hour</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="settingForecast">Upcoming days</span>
+          <select data-setting="showForecast">
+            <option value="false" data-i18n="forecastHide">Hide (today only)</option>
+            <option value="true" data-i18n="forecastShow">Show</option>
+          </select>
+        </label>
+        <label class="field">
+          <span data-i18n="settingNow">Current temp</span>
+          <select data-setting="useNwsObservations">
+            <option value="true" data-i18n="nowStations">Nearby weather stations (US)</option>
+            <option value="false" data-i18n="nowModel">Forecast model</option>
+          </select>
+        </label>
+        <div class="loc-hint" data-i18n="settingsHint">Saved on this device. Changes apply when you close this window.</div>
       </div>
     </div>
   </div>

@@ -51,6 +51,8 @@ window.KIOSK_CONFIG = {
 
 The picker dialog overrides these values at runtime and persists the selection in `localStorage` (`kiosk.location`, `kiosk.lang`). Clear browser storage to reset to the defaults from `config.js`.
 
+Style, units, clock, upcoming days and the current-temperature source can also be changed on the device itself: tap the location name, then **Display**. These choices are saved on that device (`kiosk.settings`) and override `config.js` there, so no republish is needed. **Reset to defaults** in that window goes back to the `config.js` values.
+
 ## Running locally (any machine)
 
 ```bash
