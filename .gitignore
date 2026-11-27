@@ -5,6 +5,7 @@ Thumbs.db
 *.swo
 .idea/
 .vscode/
+.claude/
 
 # Python http.server cache
 __pycache__/
