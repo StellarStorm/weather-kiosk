@@ -40,6 +40,8 @@ window.KIOSK_CONFIG = {
   units: "metric",         // "metric" or "imperial"
   showForecast: false,      // true shows the upcoming-days forecast
   layout: "kiosk",         // "display" = full-screen look for a phone on a stand
+  forecastModel: "",       // "ncep_nbm_conus" = NOAA's US forecast blend (US only)
+  useNwsObservations: false, // US only: measured current temp/humidity/wind from NWS
   clockFormat: "24h",      // "12h" or "24h"
   timezone: "auto",        // IANA tz or "auto"
   refreshMinutes: 15,

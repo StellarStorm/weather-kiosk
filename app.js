@@ -150,7 +150,7 @@
   const isDisplayLayout = String(CFG.layout || "").toLowerCase() === "display";
 
   // ---- API URL builder -------------------------------------------------
-  function buildUrl() {
+  function buildUrl(model) {
     const params = new URLSearchParams({
       latitude: String(CFG.latitude),
       longitude: String(CFG.longitude),
@@ -184,6 +184,7 @@
       precipitation_unit: precipUnit,
       forecast_days: "7",
     });
+    if (model) params.set("models", model);
     return `https://api.open-meteo.com/v1/forecast?${params.toString()}`;
   }
 
@@ -1427,15 +1428,178 @@
   }
 
   // ---- Fetch loop ------------------------------------------------------
+  // ---- Measured current conditions (US only) -------------------------
+  // Model "current" values can be several degrees off what's actually
+  // measured. In the US the National Weather Service publishes free station
+  // observations (api.weather.gov, no key). When useNwsObservations is on we
+  // build a "now" estimate from the nearest few stations:
+  //   1. Each reading is shifted by how much the forecast model says the
+  //      temperature changed since it was taken (a 10:54 reading of 54° on a
+  //      day the model cools 3° by noon counts as 51°).
+  //   2. The corrected readings are averaged, weighting closer and fresher
+  //      stations more.
+  // Outside the US, or on any failure, the model values are kept unchanged.
+  const useNwsObservations = CFG.useNwsObservations === true;
+  // Readings older than this are ignored even with the trend correction.
+  const NWS_MAX_AGE_MS = 90 * 60 * 1000;
+  const NWS_STATIONS_TO_TRY = 4;
+
+  async function nwsJson(url) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 6000);
+    try {
+      const res = await fetch(url, { signal: ctrl.signal, headers: { Accept: "application/geo+json" } });
+      if (!res.ok) throw new Error("NWS HTTP " + res.status);
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // Nearest few stations (closest first) with their coordinates, cached
+  // per location.
+  async function nwsStations() {
+    const lat = Number(CFG.latitude).toFixed(4);
+    const lon = Number(CFG.longitude).toFixed(4);
+    const key = `kiosk.nwsstations.v2.${lat},${lon}`;
+    try {
+      const cached = JSON.parse(localStorage.getItem(key) || "null");
+      if (Array.isArray(cached) && cached.length) return cached;
+    } catch (_) {}
+    const point = await nwsJson(`https://api.weather.gov/points/${lat},${lon}`);
+    const list = await nwsJson(point.properties.observationStations);
+    const stations = (list.features || [])
+      .slice(0, NWS_STATIONS_TO_TRY)
+      .map((f) => ({
+        id: f.properties.stationIdentifier,
+        lon: f.geometry && f.geometry.coordinates[0],
+        lat: f.geometry && f.geometry.coordinates[1],
+      }))
+      .filter((st) => st.id && typeof st.lat === "number" && typeof st.lon === "number");
+    if (!stations.length) throw new Error("No NWS station");
+    try { localStorage.setItem(key, JSON.stringify(stations)); } catch (_) {}
+    return stations;
+  }
+
+  function distanceKm(lat1, lon1, lat2, lon2) {
+    const rad = Math.PI / 180;
+    const dLat = (lat2 - lat1) * rad;
+    const dLon = (lon2 - lon1) * rad;
+    const a = Math.sin(dLat / 2) ** 2
+      + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+    return 12742 * Math.asin(Math.sqrt(a));
+  }
+
+  // Model temperature at an instant, interpolated from the hourly series.
+  // Open-Meteo hourly times are local wall-clock times for the location;
+  // utc_offset_seconds converts them to real instants.
+  function modelTempAt(data, ms) {
+    const h = data.hourly;
+    if (!h || !h.time || !h.temperature_2m) return null;
+    const offset = (data.utc_offset_seconds || 0) * 1000;
+    let prev = null;
+    for (let i = 0; i < h.time.length; i++) {
+      const t = Date.parse(h.time[i] + ":00Z") - offset;
+      const v = h.temperature_2m[i];
+      if (v == null) continue;
+      if (t >= ms) {
+        if (!prev) return v;
+        return prev.v + (v - prev.v) * (ms - prev.t) / (t - prev.t);
+      }
+      prev = { t, v };
+    }
+    return prev ? prev.v : null;
+  }
+
+  async function applyNwsObservation(data) {
+    const c = data && data.current;
+    if (!c) return;
+    const stations = await nwsStations();
+    const latest = await Promise.all(stations.map((st) =>
+      nwsJson(`https://api.weather.gov/stations/${st.id}/observations/latest`)
+        .then((j) => j.properties)
+        .catch(() => null)));
+
+    const now = Date.now();
+    const val = (q) => (q && typeof q.value === "number" ? q.value : null);
+    const temp = (degC) => (isImperial ? degC * 9 / 5 + 32 : degC);
+    const speed = (kmh) => (isImperial ? kmh / 1.609344 : kmh);
+    const modelNow = modelTempAt(data, now);
+
+    const used = [];
+    latest.forEach((obs, i) => {
+      if (!obs) return;
+      const at = Date.parse(obs.timestamp);
+      const age = now - at;
+      const t = val(obs.temperature);
+      if (!(age >= 0 && age <= NWS_MAX_AGE_MS) || t == null) return;
+      const st = stations[i];
+      const km = distanceKm(Number(CFG.latitude), Number(CFG.longitude), st.lat, st.lon);
+      const modelThen = modelTempAt(data, at);
+      const trend = modelNow != null && modelThen != null ? modelNow - modelThen : 0;
+      // Inverse-distance-squared weighting (with a 3 km floor so a station
+      // next door doesn't take all the weight), halved for an hour-old report.
+      const weight = 1 / ((km + 3) ** 2) / (1 + age / (60 * 60 * 1000));
+      used.push({ id: st.id, km, age, weight, obs, temp: temp(t) + trend });
+    });
+    if (!used.length) return;
+
+    const avg = (pick) => {
+      let sum = 0, w = 0;
+      for (const u of used) {
+        const v = pick(u);
+        if (v == null) continue;
+        sum += v * u.weight; w += u.weight;
+      }
+      return w ? sum / w : null;
+    };
+
+    const measured = avg((u) => u.temp);
+    // Keep the model's "feels like" offset (wind chill / humidity) relative
+    // to the measured temperature.
+    c.apparent_temperature = measured + ((c.apparent_temperature ?? c.temperature_2m) - c.temperature_2m);
+    c.temperature_2m = measured;
+    const rh = avg((u) => val(u.obs.relativeHumidity));
+    if (rh != null) c.relative_humidity_2m = rh;
+    // Wind can't be averaged meaningfully across stations (direction), so
+    // take it from the closest used station that reports both values.
+    const windy = used
+      .filter((u) => val(u.obs.windSpeed) != null && val(u.obs.windDirection) != null)
+      .sort((a, b) => a.km - b.km)[0];
+    if (windy) {
+      c.wind_speed_10m = speed(val(windy.obs.windSpeed));
+      c.wind_direction_10m = val(windy.obs.windDirection);
+    }
+    console.info("Now from NWS stations:", used.map((u) =>
+      `${u.id} ${u.km.toFixed(0)}km ${Math.round(u.age / 60000)}min ${u.temp.toFixed(1)}° w${(u.weight * 1000).toFixed(2)}`
+    ).join(", "), "=>", measured.toFixed(1) + "°");
+  }
+
   async function fetchWeather() {
     setStatus(window.I18N ? window.I18N.t("updating") : "Updating…", false);
     try {
-      const res = await fetch(buildUrl(), { cache: "no-store" });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const data = await res.json();
+      // A regional model (e.g. ncep_nbm_conus, US only) returns an error
+      // outside its area; fall back to Open-Meteo's default blend then.
+      let data = null;
+      if (CFG.forecastModel) {
+        try {
+          const r = await fetch(buildUrl(CFG.forecastModel), { cache: "no-store" });
+          const d = r.ok ? await r.json() : null;
+          if (d && !d.error) data = d;
+        } catch (_) { /* fall back below */ }
+      }
+      if (!data) {
+        const res = await fetch(buildUrl(), { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        data = await res.json();
+      }
       // Open-Meteo echoes the resolved IANA timezone when timezone=auto.
       if (data && data.timezone && data.timezone !== "auto") {
         CFG.locationTz = data.timezone;
+      }
+      if (useNwsObservations) {
+        try { await applyNwsObservation(data); }
+        catch (e) { console.warn("NWS observation skipped:", e.message); }
       }
       lastWeatherData = data;
       renderToday(data);

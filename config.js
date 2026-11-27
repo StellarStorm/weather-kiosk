@@ -24,6 +24,16 @@ window.KIOSK_CONFIG = {
   //              fills the screen, no card boxes, big temperature
   layout: "display",
 
+  // Open-Meteo forecast model. "" = Open-Meteo's default blend.
+  // "ncep_nbm_conus" = NOAA's National Blend of Models, the basis of official
+  // US forecasts (US only; other locations fall back to the default).
+  forecastModel: "ncep_nbm_conus",
+
+  // US only: show the nearest National Weather Service station's measured
+  // temperature, humidity and wind instead of the model estimate.
+  // Ignored automatically outside the US.
+  useNwsObservations: true,
+
   // 12-hour or 24-hour clock
   clockFormat: "24h", // "12h" or "24h"
 
