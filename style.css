@@ -896,3 +896,137 @@ html.cursor-hidden, html.cursor-hidden * {
   right: auto;
   left: calc(8px + env(safe-area-inset-left));
 }
+
+/* ---------- Display layout (config: layout: "display") ----------
+   For a dedicated screen such as an old phone on a stand. JS sizes the
+   canvas to the screen's shape (no letterbox bars); this strips the card
+   chrome and turns today's conditions into large, thin, glanceable type. */
+/* The background is painted on the page itself, not just the canvas, so
+   safe areas, letterbox space and Safari's toolbar zones blend in. */
+html:has(#app.display-layout),
+html:has(#app.display-layout) body { background: #05070d; }
+#stage:has(#app.display-layout) {
+  background: linear-gradient(180deg, #0a1122 0%, #05070d 100%);
+}
+
+#app.display-layout {
+  grid-template-rows: 56px 1fr 80px;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", "Segoe UI", Arial, sans-serif;
+  background: radial-gradient(ellipse 55% 75% at 24% 50%, rgba(86, 140, 230, 0.16), transparent 70%);
+}
+#app.display-layout.no-precip { grid-template-rows: 56px 1fr 0; }
+
+/* Header: quiet text on the background, no bar */
+.display-layout .topbar {
+  background: none;
+  border-bottom: 0;
+  padding: 10px 26px 0;
+}
+.display-layout .location { font-size: 18px; font-weight: 500; opacity: 0.85; }
+.display-layout .location-sub { display: none; }
+.display-layout .clock .time { font-size: 30px; font-weight: 300; letter-spacing: 0.5px; opacity: 0.9; }
+.display-layout .date-block .date { font-size: 16px; font-weight: 400; opacity: 0.7; }
+
+/* Today panel without the card */
+.display-layout .content { padding: 0 26px; gap: 16px; }
+.display-layout .today {
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* Hero arrangement when today is the only panel:
+   [icon][temperature] | details
+   [condition  H / L ] |          */
+.display-layout .today-only .today:not(.today--detail) {
+  grid-template-columns: auto minmax(0, 1fr) 210px;
+  grid-template-rows: 1fr auto;
+  grid-template-areas:
+    "icon temp meta"
+    "cond cond meta";
+  gap: 0 18px;
+  padding: 0;
+  align-items: center;
+}
+.display-layout .today-only .today-icon { grid-area: icon; }
+.display-layout .today-only .today-icon img { width: 164px; height: 164px; }
+
+.display-layout .today-only .today-temp {
+  grid-area: temp;
+  justify-content: flex-start;
+}
+.display-layout .today-only .temp-value {
+  font-size: 150px;
+  font-weight: 200;
+  letter-spacing: -4px;
+}
+.display-layout .today-only .temp-unit {
+  font-size: 50px;
+  font-weight: 200;
+  margin-top: 20px;
+  opacity: 0.65;
+}
+.display-layout .today-only .today-feels {
+  text-align: left;
+  font-size: 18px;
+  margin: 2px 0 0 8px;
+  opacity: 0.6;
+}
+
+.display-layout .today-only .today-condline {
+  grid-area: cond;
+  display: flex;
+  align-items: baseline;
+  gap: 22px;
+  margin: 0 0 12px;
+  min-width: 0;
+}
+.display-layout .today-only .today-cond {
+  font-size: 28px;
+  font-weight: 500;
+  text-align: left;
+  opacity: 1;
+  flex: 0 1 auto;
+}
+.display-layout .today-only .today-hilo {
+  font-size: 24px;
+  font-weight: 300;
+  gap: 16px;
+  opacity: 0.8;
+  flex: 0 0 auto;
+}
+.display-layout .today-only .today-hilo b { font-weight: 500; }
+
+/* Details column: one item per row, divided from the hero by a hairline */
+.display-layout .today-only .today-meta {
+  grid-area: meta;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  align-content: center;
+  align-self: stretch;
+  font-size: 18px;
+  padding-left: 22px;
+  border-left: 1px solid rgba(255, 255, 255, 0.10);
+}
+.display-layout .today-only .meta-row {
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 5px 0;
+  border-bottom: 0;
+}
+.display-layout .today-only .meta-icon { width: 24px; height: 24px; opacity: 0.8; }
+.display-layout .today-only .meta-value { font-weight: 400; }
+.display-layout .alert-chip { top: 0; right: 0; }
+
+/* Next-4-hours rain strip: no panel behind it */
+.display-layout .precip-strip {
+  background: none;
+  border-top: 0;
+  padding: 0 26px 10px;
+}
+.display-layout .precip-title { font-weight: 500; color: rgba(255, 255, 255, 0.55); }
+.display-layout .precip-block { box-shadow: none; border-radius: 2px; }
+.display-layout .precip-axis { font-weight: 500; color: rgba(255, 255, 255, 0.5); }
+
+.display-layout .credits { color: rgba(255, 255, 255, 0.28); }
+.display-layout .credits a { color: rgba(255, 255, 255, 0.4); }

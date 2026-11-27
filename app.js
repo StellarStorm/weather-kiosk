@@ -103,7 +103,8 @@
   function fitCondText(el) {
     if (!el) return;
     el.style.fontSize = "";
-    const max = 22; // default font-size in px
+    // Start from the stylesheet size so layouts can make the label bigger.
+    const max = Math.round(parseFloat(getComputedStyle(el).fontSize)) || 22;
     const min = 14;
     for (let size = max; size >= min; size--) {
       el.style.fontSize = size + "px";
@@ -117,7 +118,7 @@
   function fitMoonText(el) {
     if (!el) return;
     el.style.fontSize = "";
-    const max = 16; // default font-size in px (inherits from .today-meta)
+    const max = Math.round(parseFloat(getComputedStyle(el).fontSize)) || 16;
     const min = 10;
     for (let size = max; size >= min; size--) {
       el.style.fontSize = size + "px";
@@ -132,9 +133,21 @@
   const precipUnit = isImperial ? "inch" : "mm";
   const windLabel = isImperial ? "mph" : "km/h";
 
+  // Rain amount for display, e.g. "0.12 in" / "3.4 mm". Returns "" when the
+  // amount rounds to zero so we never show "0.0".
+  function fmtPrecipAmount(v) {
+    if (v == null) return "";
+    const s = v.toFixed(isImperial ? 2 : 1);
+    return Number(s) > 0 ? `${s} ${isImperial ? "in" : "mm"}` : "";
+  }
+
   // Set showForecast: false in config.js to hide the upcoming-days strip
   // and let the today panel fill the width.
   const showForecast = CFG.showForecast !== false;
+
+  // layout: "display" restyles the page for a dedicated screen (e.g. an
+  // old phone on a stand): fills the screen, no card chrome, big numbers.
+  const isDisplayLayout = String(CFG.layout || "").toLowerCase() === "display";
 
   // ---- API URL builder -------------------------------------------------
   function buildUrl() {
@@ -438,9 +451,8 @@
     if (daily.precipitation_probability_max) {
       let precipText = fmtInt(daily.precipitation_probability_max[0]) + "%";
       const precipSum = daily.precipitation_sum ? daily.precipitation_sum[0] : null;
-      if (precipSum != null && precipSum > 0) {
-        precipText += " · " + precipSum.toFixed(1) + " " + precipUnit;
-      }
+      const amount = fmtPrecipAmount(precipSum);
+      if (amount) precipText += " · " + amount;
       $("today-precip").textContent = precipText;
     }
     if (daily.sunrise && daily.sunset) {
@@ -483,9 +495,8 @@
       const precipSum = d.precipitation_sum ? d.precipitation_sum[i] : null;
       let precipLabel = precipProb + "%";
       let precipSumHtml = "";
-      if (precipSum != null && precipSum > 0) {
-        precipSumHtml = `<span class="fc-precip-sum">${precipSum.toFixed(1)} ${precipUnit}</span>`;
-      }
+      const amount = fmtPrecipAmount(precipSum);
+      if (amount) precipSumHtml = `<span class="fc-precip-sum">${amount}</span>`;
       const humidity = d.relative_humidity_2m_mean ? fmtInt(d.relative_humidity_2m_mean[i]) : "--";
       card.innerHTML = `
         <div class="fc-day">${dayName(d.time[i], i)}</div>
@@ -1456,18 +1467,31 @@
     const stage = document.getElementById("stage");
     if (!stage) return;
     const apply = () => {
-      // Use the stage's content box rather than window.innerWidth so the
-      // safe-area padding (iPhone notch, Android gesture bar) is honored
-      // when running as an installed PWA in standalone mode.
-      const w = stage.clientWidth || window.innerWidth || document.documentElement.clientWidth;
-      const h = stage.clientHeight || window.innerHeight || document.documentElement.clientHeight;
-      if (!w || !h) return;
-      const s = Math.min(w / DESIGN_W, h / DESIGN_H);
+      // Use the stage's content box (clientWidth minus the safe-area
+      // padding) so the canvas stays clear of the notch, rounded corners
+      // and home indicator instead of overflowing past them.
+      const cs = getComputedStyle(stage);
+      const w = (stage.clientWidth || window.innerWidth || document.documentElement.clientWidth)
+        - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+      const h = (stage.clientHeight || window.innerHeight || document.documentElement.clientHeight)
+        - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
+      if (w <= 0 || h <= 0) return;
+      // Display layout: match the canvas to the screen's shape so a 16:9
+      // phone is filled edge to edge instead of letterboxed.
+      let designH = DESIGN_H;
+      if (isDisplayLayout && w > h) {
+        designH = Math.round(Math.min(560, Math.max(360, DESIGN_W * h / w)));
+      }
+      const app = document.getElementById("app");
+      if (app) app.style.height = designH + "px";
+      const s = Math.min(w / DESIGN_W, h / designH);
       stage.style.setProperty("--stage-scale", String(s));
     };
     apply();
     window.addEventListener("resize", apply);
     window.addEventListener("orientationchange", apply);
+    // iOS Safari's toolbar collapsing/expanding changes the visible height.
+    if (window.visualViewport) window.visualViewport.addEventListener("resize", apply);
   }
 
   // ---- Fullscreen toggle ----------------------------------------------
@@ -1547,6 +1571,7 @@
       return;
     }
 
+    if (isDisplayLayout) document.getElementById("app").classList.add("display-layout");
     setupScale();
     // Apply translations to all elements with data-i18n attributes.
     if (window.I18N) {

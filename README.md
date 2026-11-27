@@ -39,6 +39,7 @@ window.KIOSK_CONFIG = {
   longitude: -122.3321,
   units: "metric",         // "metric" or "imperial"
   showForecast: false,      // true shows the upcoming-days forecast
+  layout: "kiosk",         // "display" = full-screen look for a phone on a stand
   clockFormat: "24h",      // "12h" or "24h"
   timezone: "auto",        // IANA tz or "auto"
   refreshMinutes: 15,

@@ -19,6 +19,11 @@ window.KIOSK_CONFIG = {
   // false => today only (the today panel fills the screen)
   showForecast: false,
 
+  // "kiosk"   => original 800x480 dashboard look
+  // "display" => for a dedicated screen like an old phone on a stand:
+  //              fills the screen, no card boxes, big temperature
+  layout: "display",
+
   // 12-hour or 24-hour clock
   clockFormat: "24h", // "12h" or "24h"
 
