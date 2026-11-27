@@ -132,6 +132,10 @@
   const precipUnit = isImperial ? "inch" : "mm";
   const windLabel = isImperial ? "mph" : "km/h";
 
+  // Set showForecast: false in config.js to hide the upcoming-days strip
+  // and let the today panel fill the width.
+  const showForecast = CFG.showForecast !== false;
+
   // ---- API URL builder -------------------------------------------------
   function buildUrl() {
     const params = new URLSearchParams({
@@ -458,6 +462,7 @@
     const d = data.daily || {};
     const root = $("forecast");
     root.innerHTML = "";
+    if (!showForecast) return;
 
     // 3-day view shows the next 3 days; week view shows the next 6
     // arranged as two rows of three.
@@ -1571,7 +1576,11 @@
     if (CFG.locationName) $("location").textContent = CFG.locationName;
     resolveLocationName();
     wireLocationDialog();
-    wireForecastToggle();
+    if (showForecast) {
+      wireForecastToggle();
+    } else {
+      document.querySelector(".content").classList.add("today-only");
+    }
     wireTodayToggle();
 
     fetchWeather();

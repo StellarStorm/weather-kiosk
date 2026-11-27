@@ -38,6 +38,7 @@ window.KIOSK_CONFIG = {
   latitude: 47.6062,
   longitude: -122.3321,
   units: "metric",         // "metric" or "imperial"
+  showForecast: false,      // true shows the upcoming-days forecast
   clockFormat: "24h",      // "12h" or "24h"
   timezone: "auto",        // IANA tz or "auto"
   refreshMinutes: 15,

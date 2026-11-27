@@ -314,6 +314,9 @@ html, body {
   height: 100%;
   min-height: 0;
 }
+/* showForecast: false — today panel takes the full width */
+.content.today-only { grid-template-columns: 1fr; }
+.content.today-only .forecast { display: none; }
 
 /* ---------- Today panel ---------- */
 .today {

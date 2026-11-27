@@ -15,6 +15,10 @@ window.KIOSK_CONFIG = {
   // "metric" => °C, km/h, mm | "imperial" => °F, mph, inch
   units: "imperial",
 
+  // Show the upcoming-days forecast next to today's panel.
+  // false => today only (the today panel fills the screen)
+  showForecast: false,
+
   // 12-hour or 24-hour clock
   clockFormat: "24h", // "12h" or "24h"
 
