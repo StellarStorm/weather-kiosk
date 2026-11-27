@@ -24,6 +24,12 @@ window.KIOSK_CONFIG = {
   //              fills the screen, no card boxes, big temperature
   layout: "display",
 
+  // Look of the "display" layout:
+  // "modern" => smooth iPhone-style type on a dark blue background
+  // "panel"  => instrument panel: condensed type, flat charcoal, text labels
+  // "lcd"    => classic home weather station LCD with segment digits
+  theme: "panel",
+
   // Open-Meteo forecast model. "" = Open-Meteo's default blend.
   // "ncep_nbm_conus" = NOAA's National Blend of Models, the basis of official
   // US forecasts (US only; other locations fall back to the default).

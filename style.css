@@ -290,6 +290,8 @@ html, body {
   text-align: center;
   line-height: 1;
 }
+/* AM/PM marker (12-hour clock), drawn smaller after the digits */
+.clock .time-period { font-size: 0.42em; margin-left: 0.25em; letter-spacing: 0.5px; }
 .clock .time {
   font-size: 48px;
   font-weight: 700;
@@ -703,7 +705,7 @@ html, body {
   color: rgba(255, 255, 255, 0.7);
   font-variant-numeric: tabular-nums;
 }
-.precip-axis span { text-align: left; padding-left: 2px; }
+.precip-axis span { text-align: left; padding-left: 2px; white-space: nowrap; }
 .precip-axis span.empty { visibility: hidden; }
 
 /* ---------- Alert chip (Météo-France Vigilance) ---------- */
@@ -1030,3 +1032,168 @@ html:has(#app.display-layout) body { background: #05070d; }
 
 .display-layout .credits { color: rgba(255, 255, 255, 0.28); }
 .display-layout .credits a { color: rgba(255, 255, 255, 0.4); }
+
+/* ---------- Display themes (config: theme: "panel" | "lcd") ----------
+   Both build on the display layout above. Fonts load from jsdelivr only
+   when a theme actually uses them. */
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  font-weight: 400;
+  font-display: swap;
+  src: url("https://cdn.jsdelivr.net/npm/@fontsource/barlow-semi-condensed@5.0.13/files/barlow-semi-condensed-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  font-weight: 500;
+  font-display: swap;
+  src: url("https://cdn.jsdelivr.net/npm/@fontsource/barlow-semi-condensed@5.0.13/files/barlow-semi-condensed-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "DSEG7 Classic";
+  font-weight: 700;
+  font-display: swap;
+  src: url("https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "DSEG14 Classic";
+  font-weight: 400;
+  font-display: swap;
+  src: url("https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG14-Classic/DSEG14Classic-Regular.woff2") format("woff2");
+}
+
+/* Shared by both: printed-style text legends instead of detail icons,
+   capitals throughout, and single-colour weather icons. The whole screen
+   is painted in the theme's background so it runs edge to edge; the
+   phone's own bezel is the frame. */
+#app.theme-panel .meta-label img,
+#app.theme-lcd .meta-label img { display: none; }
+#app.theme-panel .meta-label::after,
+#app.theme-lcd .meta-label::after {
+  content: attr(data-text);
+  font-size: 12px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#app.theme-panel .today-only .today:not(.today--detail),
+#app.theme-lcd .today-only .today:not(.today--detail) {
+  grid-template-columns: auto minmax(0, 1fr) 250px;
+}
+#app.theme-panel .today-only .meta-label,
+#app.theme-lcd .today-only .meta-label { width: 92px; justify-content: flex-start; flex: 0 0 auto; }
+#app.theme-panel .location, #app.theme-lcd .location,
+#app.theme-panel .date, #app.theme-lcd .date,
+#app.theme-panel .today-feels, #app.theme-lcd .today-feels,
+#app.theme-panel .today-cond, #app.theme-lcd .today-cond,
+#app.theme-panel .today-hilo, #app.theme-lcd .today-hilo,
+#app.theme-panel .precip-title, #app.theme-lcd .precip-title { text-transform: uppercase; }
+#app.theme-panel .today-icon, #app.theme-lcd .today-icon,
+#app.theme-panel .td-icon, #app.theme-lcd .td-icon { filter: none; }
+#app.theme-panel .td-slot, #app.theme-lcd .td-slot { background: none; }
+#app.theme-panel .precip-strip, #app.theme-lcd .precip-strip {
+  grid-template-rows: 24px 28px 18px;
+}
+
+/* ----- Panel: instrument panel, condensed type on flat charcoal ----- */
+html:has(#app.theme-panel),
+html:has(#app.theme-panel) body,
+#stage:has(#app.theme-panel) { background: #121314; }
+#app.display-layout.theme-panel {
+  --panel-text: #e9e6df;
+  --panel-dim: #8f8c85;
+  --panel-rule: #2b2c2e;
+  --precip-fill: #d9a441;
+  --precip-track: rgba(233, 230, 223, 0.07);
+  font-family: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+  color: var(--panel-text);
+  background: #121314;
+}
+.theme-panel .topbar { border-bottom: 1px solid var(--panel-rule); }
+.theme-panel .location { font-size: 16px; font-weight: 500; letter-spacing: 2px; color: var(--panel-dim); opacity: 1; }
+.theme-panel .clock .time { font-size: 32px; font-weight: 500; letter-spacing: 1px; opacity: 1; }
+.theme-panel .date-block .date { font-size: 15px; letter-spacing: 2px; color: var(--panel-dim); opacity: 1; }
+/* All icons as single-colour silhouettes */
+#app.theme-panel img { filter: grayscale(1) brightness(0) invert(0.9); }
+.theme-panel .today-only .temp-value { font-size: 168px; font-weight: 500; letter-spacing: 0; line-height: 0.9; }
+.theme-panel .today-only .temp-unit { font-weight: 400; color: var(--panel-dim); opacity: 1; margin-top: 8px; }
+.theme-panel .today-only .today-feels { font-size: 15px; letter-spacing: 2px; color: var(--panel-dim); opacity: 1; }
+.theme-panel .today-only .today-cond { font-weight: 500; letter-spacing: 1px; }
+.theme-panel .today-only .today-hilo { color: var(--panel-dim); opacity: 1; font-weight: 400; }
+.theme-panel .today-only .today-hilo b { color: var(--panel-text); }
+.theme-panel .today-only .today-meta { border-left-color: var(--panel-rule); }
+.theme-panel .today-only .meta-value { font-size: 20px; font-weight: 500; }
+.theme-panel .meta-label::after { color: var(--panel-dim); }
+.theme-panel .precip-strip { border-top: 1px solid var(--panel-rule); }
+.theme-panel .precip-title { color: var(--panel-dim); letter-spacing: 2px; font-size: 12px; }
+.theme-panel .precip-title-icon { display: none; }
+.theme-panel .precip-axis { color: var(--panel-dim); }
+.theme-panel .precip-block .pct { color: var(--panel-text); text-shadow: none; }
+.theme-panel .credits { color: #55534f; }
+.theme-panel .credits a { color: #6e6b65; }
+.theme-panel .td-slot { border-color: var(--panel-rule); }
+.theme-panel .td-precip-mm { color: #d9a441; }
+
+/* ----- LCD: classic home weather station ----- */
+html:has(#app.theme-lcd),
+html:has(#app.theme-lcd) body,
+#stage:has(#app.theme-lcd) { background: #a9b48f; }
+#app.display-layout.theme-lcd {
+  --lcd-ink: #1d2416;
+  --lcd-dim: #4b5640;
+  --lcd-ghost: rgba(29, 36, 22, 0.03);
+  --lcd-rule: rgba(29, 36, 22, 0.3);
+  --precip-fill: var(--lcd-ink);
+  --precip-track: rgba(29, 36, 22, 0.06);
+  font-family: "DSEG14 Classic", "Barlow Semi Condensed", monospace;
+  /* The segment font's space is very narrow; widen gaps between words. */
+  word-spacing: 0.4em;
+  color: var(--lcd-ink);
+  background: #a9b48f;
+}
+.theme-lcd .location { font-size: 14px; letter-spacing: 1px; opacity: 1; }
+.theme-lcd .location-local { display: none; }
+.theme-lcd .clock .time,
+.theme-lcd .today-only .temp-value {
+  font-family: "DSEG7 Classic", monospace;
+  font-weight: 700;
+  position: relative;
+  z-index: 0;
+  opacity: 1;
+}
+/* Faint unlit segments behind the digits */
+.theme-lcd .clock .time::before,
+.theme-lcd .today-only .temp-value::before {
+  content: attr(data-ghost);
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: -1;
+  color: var(--lcd-ghost);
+}
+.theme-lcd .clock .time { font-size: 28px; letter-spacing: 0; }
+.theme-lcd .clock .time-period { font-family: "DSEG14 Classic", monospace; font-weight: 400; font-size: 0.45em; }
+.theme-lcd .date-block .date { font-size: 13px; letter-spacing: 1px; opacity: 1; }
+/* All icons as dark single-colour silhouettes */
+#app.theme-lcd img { filter: brightness(0) opacity(0.85); }
+.theme-lcd .today-only .temp-value { font-size: 128px; letter-spacing: 0; line-height: 1; }
+.theme-lcd .today-only .temp-unit {
+  font-family: "Barlow Semi Condensed", sans-serif;
+  font-weight: 500;
+  opacity: 1;
+  margin-top: 0;
+}
+.theme-lcd .today-only .today-feels { font-size: 13px; letter-spacing: 1px; opacity: 1; margin-top: 10px; }
+.theme-lcd .today-only .today-cond { font-size: 22px; font-weight: 400; }
+.theme-lcd .today-only .today-hilo { font-size: 18px; font-weight: 400; opacity: 1; }
+.theme-lcd .today-only .today-hilo b { font-weight: 400; }
+.theme-lcd .today-only .today-meta { border-left: 1.5px solid var(--lcd-rule); font-size: 14px; }
+.theme-lcd .today-only .meta-value { font-weight: 400; }
+.theme-lcd .meta-label::after { color: var(--lcd-dim); font-family: "Barlow Semi Condensed", sans-serif; font-weight: 500; font-size: 13px; }
+.theme-lcd .precip-title { color: var(--lcd-dim); font-size: 11px; letter-spacing: 1px; }
+.theme-lcd .precip-title-icon { display: none; }
+.theme-lcd .precip-axis { color: var(--lcd-dim); font-weight: 400; font-size: 11px; }
+.theme-lcd .precip-block .pct { color: var(--lcd-ink); text-shadow: none; font-weight: 400; font-size: 11px; }
+.theme-lcd .credits { color: var(--lcd-dim); font-family: "Barlow Semi Condensed", sans-serif; }
+.theme-lcd .credits a { color: var(--lcd-ink); }
+.theme-lcd .td-slot { border-color: var(--lcd-rule); }
+.theme-lcd .td-precip-mm { color: var(--lcd-dim); }

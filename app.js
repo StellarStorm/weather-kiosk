@@ -149,6 +149,32 @@
   // old phone on a stand): fills the screen, no card chrome, big numbers.
   const isDisplayLayout = String(CFG.layout || "").toLowerCase() === "display";
 
+  // theme (display layout only): "modern" (default), "panel" (instrument
+  // panel: condensed type, flat charcoal, text labels) or "lcd" (classic
+  // weather-station LCD with segment digits).
+  const THEMES = ["modern", "panel", "lcd"];
+  const theme = THEMES.includes(String(CFG.theme || "").toLowerCase())
+    ? String(CFG.theme).toLowerCase() : "modern";
+
+  // Sets text on a segment-style readout and records a matching run of
+  // "8"s, which the LCD theme draws behind it as the faint unlit segments.
+  function setSegText(el, text) {
+    if (!el) return;
+    el.textContent = text;
+    el.dataset.ghost = String(text).replace(/\d/g, "8");
+  }
+
+  // The panel and LCD themes show text legends (WIND, HUMIDITY...) instead
+  // of the detail-row icons; take each legend from the icon's translated alt.
+  function labelMetaRows() {
+    document.querySelectorAll("#today .meta-label").forEach((label) => {
+      const img = label.querySelector("img");
+      label.dataset.text = label.id === "today-moon-icon"
+        ? "Moon"
+        : (img && img.alt) || "";
+    });
+  }
+
   // ---- API URL builder -------------------------------------------------
   function buildUrl(model) {
     const params = new URLSearchParams({
@@ -327,9 +353,29 @@
   }
 
   // ---- Render ----------------------------------------------------------
+  // Splits the clock into digits and the AM/PM marker (12-hour only), so
+  // the marker can be drawn smaller, as on a real clock face.
+  function clockParts(date) {
+    const opts = CFG.clockFormat === "12h"
+      ? { hour: "numeric", minute: "2-digit", hour12: true }
+      : { hour: "2-digit", minute: "2-digit", hour12: false };
+    const parts = new Intl.DateTimeFormat(getLocale(), opts).formatToParts(date);
+    const period = parts.filter((p) => p.type === "dayPeriod").map((p) => p.value).join("");
+    const main = parts.filter((p) => p.type !== "dayPeriod").map((p) => p.value).join("").trim();
+    return { main, period };
+  }
+
   function renderClock() {
     const now = new Date();
-    $("time").textContent = fmtClock(now);
+    const { main, period } = clockParts(now);
+    const timeEl = $("time");
+    setSegText(timeEl, main);
+    if (period) {
+      const mark = document.createElement("span");
+      mark.className = "time-period";
+      mark.textContent = period;
+      timeEl.appendChild(mark);
+    }
     $("date").textContent = fmtDate(now);
   }
 
@@ -417,7 +463,7 @@
     const w = describe(c.weather_code, isDay);
 
     $("today-icon").replaceChildren(iconImg(w.icon, w.label));
-    $("today-temp").textContent = fmtInt(c.temperature_2m);
+    setSegText($("today-temp"), fmtInt(c.temperature_2m));
     $("today-cond").textContent = w.label;
     // Shrink font if the condition text doesn't fit in one line.
     fitCondText($("today-cond"));
@@ -466,6 +512,8 @@
     if (CFG.locationName) {
       $("location").textContent = CFG.locationName;
     }
+
+    labelMetaRows();
 
     // Restore alert chips after rebuild
     renderAlertChips();
@@ -789,7 +837,8 @@
         const p = Math.max(0, Math.min(100, Math.round(pct)));
         // Fill from bottom: blue on bottom proportional to %.
         if (p > 0) {
-          block.style.background = `linear-gradient(to top, rgba(30, 144, 255, 0.85) ${p}%, rgba(255, 255, 255, 0.08) ${p}%)`;
+          // Colours come from CSS variables so display themes can restyle them.
+          block.style.background = `linear-gradient(to top, var(--precip-fill, rgba(30, 144, 255, 0.85)) ${p}%, var(--precip-track, rgba(255, 255, 255, 0.08)) ${p}%)`;
         }
 
         const dt = new Date(t);
@@ -810,7 +859,10 @@
       // Axis: hour label under each hour-start block, blank otherwise.
       const lbl = document.createElement("span");
       if (t != null && new Date(t).getMinutes() === 0) {
-        lbl.textContent = fmtClock(new Date(t));
+        // Hour only in 12-hour mode ("1 PM") so labels fit under a block.
+        lbl.textContent = CFG.clockFormat === "12h"
+          ? new Date(t).toLocaleTimeString(getLocale(), { hour: "numeric", hour12: true })
+          : fmtClock(new Date(t));
       } else {
         lbl.className = "empty";
       }
@@ -1735,7 +1787,15 @@
       return;
     }
 
-    if (isDisplayLayout) document.getElementById("app").classList.add("display-layout");
+    if (isDisplayLayout) {
+      document.getElementById("app").classList.add("display-layout");
+      if (theme !== "modern") {
+        document.getElementById("app").classList.add("theme-" + theme);
+        // Match browser chrome (e.g. Safari's toolbar tint) to the theme.
+        const tc = document.querySelector('meta[name="theme-color"]');
+        if (tc) tc.setAttribute("content", theme === "lcd" ? "#a9b48f" : "#121314");
+      }
+    }
     setupScale();
     // Apply translations to all elements with data-i18n attributes.
     if (window.I18N) {
