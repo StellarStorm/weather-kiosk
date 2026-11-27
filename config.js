@@ -13,7 +13,7 @@ window.KIOSK_CONFIG = {
   longitude: 0.0015,
 
   // "metric" => °C, km/h, mm | "imperial" => °F, mph, inch
-  units: "metric",
+  units: "imperial",
 
   // 12-hour or 24-hour clock
   clockFormat: "24h", // "12h" or "24h"
