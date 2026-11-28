@@ -1201,7 +1201,13 @@ html:has(#app.theme-lcd) body,
 .theme-lcd .precip-title { color: var(--lcd-dim); font-size: 11px; letter-spacing: 1px; }
 .theme-lcd .precip-title-icon { display: none; }
 .theme-lcd .precip-axis { color: var(--lcd-dim); font-weight: 400; font-size: 11px; }
-.theme-lcd .precip-block .pct { color: var(--lcd-ink); text-shadow: none; font-weight: 400; font-size: 11px; }
+.theme-lcd .precip-block .pct {
+  color: var(--lcd-ink);
+  /* light halo keeps the label readable where it overlaps a dark bar */
+  text-shadow: 0 0 2px #a9b48f, 0 0 2px #a9b48f, 0 0 3px #a9b48f;
+  font-weight: 400;
+  font-size: 11px;
+}
 .theme-lcd .credits { color: var(--lcd-dim); font-family: "Barlow Semi Condensed", sans-serif; }
 .theme-lcd .credits a { color: var(--lcd-ink); }
 .theme-lcd .td-slot { border-color: var(--lcd-rule); }
